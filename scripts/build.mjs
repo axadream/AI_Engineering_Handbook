@@ -354,9 +354,49 @@ export function render(model, opts = {}) {
   return parts.filter((p) => p !== '').join('\n') + '\n';
 }
 
+// ---------- latest.json ----------
+
+const SITE_URL = 'https://alepax.com/AI_Engineering_Handbook/';
+// A row of the INDEX.md card list: | C01-001 | title | 2026-01-31 |
+const INDEX_ROW_RE = /^\| ([A-Z]\d+-\d{3}) \|.*\| (\d{4}-\d{2}-\d{2}) \|\s*$/gm;
+
+// Inline Markdown -> plain text; code spans keep their content verbatim.
+const plain = (text) =>
+  text
+    .split(/(`[^`]+`)/)
+    .map((p, i) => (i % 2 ? p.slice(1, -1) : p.replace(/\[([^\]]+)\]\([^)]*\)/g, '$1').replace(/\*\*/g, '')))
+    .join('');
+
+function ruleSummary(card) {
+  const field = card.fields.find((f) => f[0].startsWith('**Rule:**'));
+  if (!field) return '';
+  const text = field.map((l) => l.trim()).join(' ').slice('**Rule:**'.length).trim();
+  return hasPending(text) ? '' : plain(text);
+}
+
+// The newest cards by their INDEX.md date; on the same date the later row is newer.
+export function latest(model, indexMd, limit = 3) {
+  const cards = new Map(
+    model.chapters.flatMap((ch) => ch.sections.flatMap((s) => s.cards)).map((c) => [c.id, c]),
+  );
+  return [...indexMd.replace(/\r\n?/g, '\n').matchAll(INDEX_ROW_RE)]
+    .map((m) => ({ card: cards.get(m[1]), date: m[2] }))
+    .filter((row) => row.card)
+    .reverse()
+    .sort((a, b) => b.date.localeCompare(a.date))
+    .slice(0, limit)
+    .map(({ card, date }) => ({
+      id: card.id,
+      title: plain(card.title),
+      date,
+      summary: ruleSummary(card),
+      url: `${SITE_URL}#${card.id.toLowerCase()}`,
+    }));
+}
+
 export function build(md, opts = {}) {
   const model = parse(md);
-  return { html: render(model, opts), cards: model.cardIds.length };
+  return { html: render(model, opts), cards: model.cardIds.length, latest: latest(model, opts.index || '') };
 }
 
 // ---------- CLI ----------
@@ -369,10 +409,14 @@ function main() {
   const customSrc = process.argv[2];
   const src = customSrc ? resolve(customSrc) : join(ROOT, 'source', 'AI_Engineering_Handbook.md');
   const outDir = customSrc ? (process.argv[3] ? resolve(process.argv[3]) : null) : join(ROOT, 'dist');
-  const { html, cards } = build(readFileSync(src, 'utf8'));
+  // INDEX.md sits next to the source and carries the card dates for latest.json.
+  const indexPath = join(dirname(src), 'INDEX.md');
+  const index = existsSync(indexPath) ? readFileSync(indexPath, 'utf8') : '';
+  const { html, cards, latest: newest } = build(readFileSync(src, 'utf8'), { index });
   if (outDir) {
     mkdirSync(outDir, { recursive: true });
     writeFileSync(join(outDir, 'index.html'), html, 'utf8');
+    writeFileSync(join(outDir, 'latest.json'), JSON.stringify(newest, null, 2) + '\n', 'utf8');
     const css = join(ROOT, 'site.css');
     if (existsSync(css)) copyFileSync(css, join(outDir, 'site.css'));
   }
