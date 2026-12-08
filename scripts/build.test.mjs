@@ -134,6 +134,14 @@ test('latest entry carries the Rule as plain text and the card anchor', () => {
   ]);
 });
 
+test('latest summary is the Rule paragraph only, without italic markers', () => {
+  const index = indexRows(['C01-001', '2026-01-31']);
+  for (const after of ['\nSecond paragraph.', '```text\ncode\n```', '- item', '> quote']) {
+    const md = cardsMd(['C01-001', `**Rule:** *always* close _the_ file, not \`a_b_\`.\n${after}`]);
+    assert.equal(build(md, { index }).latest[0].summary, 'always close the file, not a_b_.', after);
+  }
+});
+
 test('latest omits PENDING cards and PENDING rules', () => {
   const md = '## C01 A\n\n#### C01-001 PENDING card\n**Rule:** x.\n\n#### C01-002 Kept\n**Rule:** PENDING.\n';
   const index = indexRows(['C01-001', '2026-01-01'], ['C01-002', '2026-01-02']);

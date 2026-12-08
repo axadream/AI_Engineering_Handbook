@@ -13,6 +13,8 @@ const CHAPTER_RE = /^([A-Z]\d+)\s+(.+)$/;
 const HEADING_RE = /^(#{1,6})\s+(.*?)\s*$/;
 const FENCE_RE = /^\s*```/;
 const HR_RE = /^(-{3,}|\*{3,})$/;
+const EM_STAR_RE = /(^|[^\w*])\*(?!\s)(.+?)\*(?![\w*])/g;
+const EM_UNDERSCORE_RE = /(^|[^\w])_(?!\s)(.+?)_(?!\w)/g;
 
 // ---------- helpers ----------
 
@@ -219,8 +221,8 @@ function inline(text) {
       let s = escapeHtml(p);
       s = s.replace(/\[([^\]]+)\]\((#[\w-]+)\)/g, '<a href="$2">$1</a>');
       s = s.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
-      s = s.replace(/(^|[^\w*])\*(?!\s)(.+?)\*(?![\w*])/g, '$1<em>$2</em>');
-      s = s.replace(/(^|[^\w])_(?!\s)(.+?)_(?!\w)/g, '$1<em>$2</em>');
+      s = s.replace(EM_STAR_RE, '$1<em>$2</em>');
+      s = s.replace(EM_UNDERSCORE_RE, '$1<em>$2</em>');
       return s;
     },
   );
@@ -367,14 +369,24 @@ const INDEX_ROW_RE = new RegExp(String.raw`^\| (${CARD_ID}) \|.*\| (\d{4}-\d{2}-
 
 // Inline Markdown -> plain text; code spans keep their content verbatim.
 const plain = (text) =>
-  mapSpans(text, (code) => code, (p) => p.replace(/\[([^\]]+)\]\([^)]*\)/g, '$1').replace(/\*\*/g, ''));
+  mapSpans(text, (code) => code, (p) =>
+    p
+      .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+      .replace(/\*\*/g, '')
+      .replace(EM_STAR_RE, '$1$2')
+      .replace(EM_UNDERSCORE_RE, '$1$2'),
+  );
 
 const RULE_LABEL = '**Rule:**';
+// A line that ends the Rule paragraph: blank, fence, list item, quote or table.
+const PARAGRAPH_END_RE = /^\s*($|```|[-*+]\s|\d+\.\s|>|\|)/;
 
 function ruleSummary(card) {
   const field = card.fields.find((f) => f[0].startsWith(RULE_LABEL));
   if (!field) return '';
-  const text = field.map((l) => l.trim()).join(' ').slice(RULE_LABEL.length).trim();
+  const end = field.findIndex((l, i) => i > 0 && PARAGRAPH_END_RE.test(l));
+  const paragraph = end === -1 ? field : field.slice(0, end);
+  const text = paragraph.map((l) => l.trim()).join(' ').slice(RULE_LABEL.length).trim();
   return hasPending(text) ? '' : plain(text);
 }
 
@@ -415,7 +427,8 @@ function main() {
   const outDir = customSrc ? (process.argv[3] ? resolve(process.argv[3]) : null) : join(ROOT, 'dist');
   // INDEX.md sits next to the source and carries the card dates for latest.json.
   const indexPath = join(dirname(src), 'INDEX.md');
-  const index = existsSync(indexPath) ? readFileSync(indexPath, 'utf8') : '';
+  // Only a custom source may lack it; for the real Handbook a missing file fails the build.
+  const index = !customSrc || existsSync(indexPath) ? readFileSync(indexPath, 'utf8') : '';
   const { html, cards, latest: newest } = build(readFileSync(src, 'utf8'), { index });
   if (outDir) {
     mkdirSync(outDir, { recursive: true });
