@@ -131,3 +131,7 @@ test('a ## heading that is not "## <ID> <title>" makes the build throw', () => {
 test('a ## line inside a code fence is not treated as a heading', () => {
   assert.doesNotThrow(() => build('## C01 A\n\n```text\n## not a heading\n```\n'));
 });
+
+test('a chapter line without a space after ## makes the build throw', () => {
+  assert.throws(() => build('# Title\n\n##C03 Linux\n'), /Bad chapter heading on line 3: "##C03 Linux"/);
+});

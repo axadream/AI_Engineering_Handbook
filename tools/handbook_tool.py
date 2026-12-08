@@ -35,6 +35,12 @@ def parse_card(path):
     m = re.match(r"#### ([A-Z]\d+-\d{3}) (.+)\n", text)
     if not m:
         die(f"{path}: first line must be '#### <ID> <title>'")
+    fenced = False
+    for n, line in enumerate(text.split("\n"), 1):
+        if re.match(r"\s*```", line):
+            fenced = not fenced
+        elif not fenced and re.match(r"##(?!#)", line):
+            die(f"{path}: line {n} starts with '##' outside a code block; the build would reject it")
     return m.group(1), m.group(2).strip(), text
 
 def bump(version):
@@ -74,7 +80,7 @@ def cmd_insert(a):
         i += 1
     while i < len(lines) and lines[i].startswith("|"):
         i += 1
-    rows = [f"| {cid} | {title} | {a.date} |" for cid, title, _ in cards]
+    rows = [f"| {cid} | {title.replace('|', chr(92) + '|')} | {a.date} |" for cid, title, _ in cards]
     lines[i:i] = rows
     index = "\n".join(lines)
     # update log: bump version, add row right under the table header

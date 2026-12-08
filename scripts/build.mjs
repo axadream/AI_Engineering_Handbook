@@ -78,6 +78,13 @@ export function parse(md) {
     if (fenceLine) inFence = !inFence;
     const hm = !inFence && !fenceLine ? HEADING_RE.exec(line) : null;
 
+    // "##C03 Linux" is not a Markdown heading, so it would otherwise render as plain text.
+    if (!inFence && /^##(?![#\s])/.test(line)) {
+      throw new Error(
+        `Bad chapter heading on line ${index + 1}: "${line}". Expected "## <ID> <title>", with a space after "##".`,
+      );
+    }
+
     if (hm) {
       const depth = hm[1].length;
       const text = hm[2];
