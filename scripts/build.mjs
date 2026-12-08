@@ -73,10 +73,17 @@ export function parse(md) {
     return section;
   };
 
-  for (let line of lines) {
+  for (let [index, line] of lines.entries()) {
     const fenceLine = FENCE_RE.test(line);
     if (fenceLine) inFence = !inFence;
     const hm = !inFence && !fenceLine ? HEADING_RE.exec(line) : null;
+
+    // "##C03 Linux" is not a Markdown heading, so it would otherwise render as plain text.
+    if (!inFence && /^##(?![#\s])/.test(line)) {
+      throw new Error(
+        `Bad chapter heading on line ${index + 1}: "${line}". Expected "## <ID> <title>", with a space after "##".`,
+      );
+    }
 
     if (hm) {
       const depth = hm[1].length;
@@ -120,11 +127,14 @@ export function parse(md) {
           continue;
         }
         const m = CHAPTER_RE.exec(text);
-        if (m) {
-          top = 'chapter';
-          chapter = { id: m[1], name: m[2], sections: [], intro: [] };
-          chapters.push(chapter);
+        if (!m) {
+          throw new Error(
+            `Bad chapter heading on line ${index + 1}: "${line}". Expected "## <ID> <title>", for example "## C01 Learn Python".`,
+          );
         }
+        top = 'chapter';
+        chapter = { id: m[1], name: m[2], sections: [], intro: [] };
+        chapters.push(chapter);
         continue;
       }
       if (depth === 3) {
