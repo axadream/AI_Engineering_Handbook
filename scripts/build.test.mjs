@@ -100,9 +100,52 @@ test('CLI with a custom source and output dir writes only there', () => {
     const r = cli(fixturePath('howto.md'), out);
     assert.equal(r.status, 0, r.stderr);
     assert.ok(existsSync(join(out, 'index.html')));
+    // The fixtures folder has no INDEX.md, so no card has a date.
+    assert.deepEqual(JSON.parse(readFileSync(join(out, 'latest.json'), 'utf8')), []);
   } finally {
     rmSync(out, { recursive: true, force: true });
   }
+});
+
+const indexRows = (...rows) => rows.map(([id, date]) => `| ${id} | title \\| piped | ${date} |`).join('\r\n');
+const cardsMd = (...cards) => `## C01 A\n\n${cards.map(([id, body]) => `#### ${id} T ${id}\n${body}\n`).join('\n')}`;
+
+test('latest is empty without cards', () => {
+  assert.deepEqual(build('## C01 A\n', { index: '| ID | Card | Date |\n|---|---|---|\n' }).latest, []);
+});
+
+test('latest lists the 3 newest cards, later row first on the same date', () => {
+  const ids = ['C01-001', 'C01-002', 'C01-003', 'C01-004'];
+  const md = cardsMd(...ids.map((id) => [id, '**Rule:** r.']));
+  const index = indexRows(['C01-001', '2026-03-01'], ['C01-002', '2026-01-01'], ['C01-003', '2026-02-01'], ['C01-004', '2026-02-01']);
+  assert.deepEqual(build(md, { index }).latest.map((c) => c.id), ['C01-001', 'C01-004', 'C01-003']);
+});
+
+test('latest entry carries the Rule as plain text and the card anchor', () => {
+  const md = cardsMd(['C01-001', '**Rule:** call **`a ** 2`** to [square](#c01)\na number.\n**Self-test:** no.']);
+  assert.deepEqual(build(md, { index: indexRows(['C01-001', '2026-01-31']) }).latest, [
+    {
+      id: 'C01-001',
+      title: 'T C01-001',
+      date: '2026-01-31',
+      summary: 'call a ** 2 to square a number.',
+      url: 'https://alepax.com/AI_Engineering_Handbook/#c01-001',
+    },
+  ]);
+});
+
+test('latest summary is the Rule paragraph only, without italic markers', () => {
+  const index = indexRows(['C01-001', '2026-01-31']);
+  for (const after of ['\nSecond paragraph.', '```text\ncode\n```', '- item', '> quote']) {
+    const md = cardsMd(['C01-001', `**Rule:** *always* close _the_ file, not \`a_b_\`.\n${after}`]);
+    assert.equal(build(md, { index }).latest[0].summary, 'always close the file, not a_b_.', after);
+  }
+});
+
+test('latest omits PENDING cards and PENDING rules', () => {
+  const md = '## C01 A\n\n#### C01-001 PENDING card\n**Rule:** x.\n\n#### C01-002 Kept\n**Rule:** PENDING.\n';
+  const index = indexRows(['C01-001', '2026-01-01'], ['C01-002', '2026-01-02']);
+  assert.deepEqual(build(md, { index }).latest.map((c) => [c.id, c.summary]), [['C01-002', '']]);
 });
 
 test('chapters are anchored by ID, an empty one still renders', () => {
