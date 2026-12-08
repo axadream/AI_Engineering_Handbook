@@ -7,12 +7,20 @@ The source of truth is `source/AI_Engineering_Handbook.md`; `source/INDEX.md` li
 - Live site: https://alepax.com/AI_Engineering_Handbook/
 - Author site: https://alepax.com
 
-## How to publish
+## How this handbook is updated
 
-1. Edit `source/AI_Engineering_Handbook.md`.
-2. Build and test locally: `npm run build && npm test` (or run `/publish` in Claude Code).
-3. Commit and push to `main`.
-4. GitHub Pages deploys automatically through the workflow in `.github/workflows/pages.yml`.
+1. **Mentor validates.** A card is written only for something I proved myself and my mentor confirmed.
+2. **Close.** The session ends with `close`, and the mentor prints the new cards and the streak line.
+3. **`/publish`.** In Claude Code, the pasted close output is turned into a commit: cards go into the source through `tools/handbook_tool.py`, a row is added to `Streak_Log.md`, and after build and tests pass it is pushed to `main`.
+
+GitHub Pages then deploys through the workflow in `.github/workflows/pages.yml`. The build also writes [`latest.json`](https://alepax.com/AI_Engineering_Handbook/latest.json), a list of the three newest cards.
+
+To build and test locally:
+
+```sh
+npm run build
+npm test
+```
 
 ## Requirements
 
