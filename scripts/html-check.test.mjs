@@ -7,8 +7,8 @@ import { build } from './build.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, '..');
-const source = readFileSync(join(root, 'source', 'AI_Engineering_Bible.md'), 'utf8');
-const { html } = build(source);
+const source = readFileSync(join(root, 'source', 'AI_Engineering_Handbook.md'), 'utf8');
+const { html, cards } = build(source);
 const css = readFileSync(join(root, 'site.css'), 'utf8');
 
 const count = (re) => (html.match(re) || []).length;
@@ -40,8 +40,8 @@ test('document has lang and viewport meta', () => {
   assert.match(html, /<meta name="viewport" content="width=device-width, initial-scale=1">/);
 });
 
-test('footer reports 28 cards', () => {
-  assert.ok(html.includes(', 28 cards'), 'footer must say ", 28 cards"');
+test('footer reports the number of cards in the source', () => {
+  assert.ok(html.includes(`, ${cards} cards`), `footer must say ", ${cards} cards"`);
 });
 
 test('site.css has no external or import-based loading', () => {

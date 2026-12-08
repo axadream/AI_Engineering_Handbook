@@ -1,12 +1,14 @@
-// Static site generator: AI Engineering Bible (markdown) -> dist/index.html
+// Static site generator: AI Engineering Handbook (markdown) -> dist/index.html
 // Zero dependencies. Exports parse, render, build. CLI runs only when invoked directly.
 import { readFileSync, writeFileSync, mkdirSync, existsSync, copyFileSync, realpathSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const CARD_RE = /^#### (L\d+-\d+)\s+(.+?)\s*$/;
-const TITLELESS_CARD_RE = /^#### L\d+-\d+\s*$/;
+// Card IDs have the shape handbook_tool.py accepts: C01-001.
+const CARD_RE = /^#### ([A-Z]\d+-\d{3})\s+(.+?)\s*$/;
+const TITLELESS_CARD_RE = /^#### [A-Z]\d+-\d{3}\s*$/;
+const CHAPTER_RE = /^([A-Z]\d+)\s+(.+)$/;
 const HEADING_RE = /^(#{1,6})\s+(.*?)\s*$/;
 const FENCE_RE = /^\s*```/;
 const HR_RE = /^(-{3,}|\*{3,})$/;
@@ -42,30 +44,31 @@ function trimEdges(lines) {
 
 export function parse(md) {
   const lines = md.replace(/\r\n?/g, '\n').split('\n');
-  const preamble = { chapters: [], mindset: [], errors: [], howto: [] };
-  const levels = [];
+  let intro = [];
+  const chapters = [];
   const cardIds = [];
   const seen = new Set();
 
   let inFence = false;
   let privateLevel = 0; // heading level that started a private block, 0 = none
-  let top = null; // 'chapters' | 'howto' | 'mindset' | 'errors' | 'level' | null (dropped)
-  let level = null;
+  let top = 'intro'; // 'intro' | 'chapter' | null (dropped)
+  let chapter = null;
+  let seenH2 = false;
   let section = null;
   let card = null;
 
-  const ensureLevel = () => {
-    if (!level) {
-      level = { n: -1, name: 'Cards', sections: [], intro: [] };
-      levels.push(level);
+  const ensureChapter = () => {
+    if (!chapter) {
+      chapter = { id: null, name: 'Cards', sections: [], intro: [] };
+      chapters.push(chapter);
     }
-    return level;
+    return chapter;
   };
   const ensureSection = () => {
-    const l = ensureLevel();
+    const c = ensureChapter();
     if (!section) {
       section = { heading: null, lines: [], cards: [] };
-      l.sections.push(section);
+      c.sections.push(section);
     }
     return section;
   };
@@ -104,24 +107,23 @@ export function parse(md) {
       if (privateLevel) continue;
 
       if (depth === 1) {
-        top = null; level = section = card = null;
+        // The page title; the text under it, up to the first ## heading, is the intro.
+        top = seenH2 ? null : 'intro'; chapter = section = card = null;
         continue;
       }
       if (depth === 2) {
-        section = card = null;
-        level = null;
-        const lm = /^Level (\d+):\s*(.*)$/.exec(text);
-        if (lm) {
-          top = 'level';
-          level = { n: Number(lm[1]), name: lm[2], sections: [], intro: [] };
-          levels.push(level);
-        } else if (/^Chapters\b/i.test(text)) top = 'chapters';
-        else if (/^How to use/i.test(text)) top = 'howto';
-        else if (/^Mindset rules/i.test(text)) top = 'mindset';
-        else if (/^Error quick reference/i.test(text)) top = 'errors';
-        else {
-          top = null;
-          if (/^Practice queue/i.test(text)) privateLevel = 2;
+        seenH2 = true;
+        chapter = section = card = null;
+        top = null;
+        if (/^Practice queue/i.test(text) || hasPending(text)) {
+          privateLevel = 2;
+          continue;
+        }
+        const m = CHAPTER_RE.exec(text);
+        if (m) {
+          top = 'chapter';
+          chapter = { id: m[1], name: m[2], sections: [], intro: [] };
+          chapters.push(chapter);
         }
         continue;
       }
@@ -132,11 +134,11 @@ export function parse(md) {
           section = null;
           continue;
         }
-        if (top === 'level') {
+        if (top === 'chapter') {
           section = { heading: text, lines: [], cards: [] };
-          level.sections.push(section);
-        } else if (top && preamble[top]) {
-          preamble[top].push(`**${text}**`);
+          chapter.sections.push(section);
+        } else if (top === 'intro') {
+          intro.push(`**${text}**`);
         }
         continue;
       }
@@ -148,20 +150,20 @@ export function parse(md) {
     if (!inFence && /^<!--.*-->\s*$/.test(line)) continue;
 
     if (card) card.lines.push(line);
-    else if (top === 'level') (section ? section.lines : level.intro).push(line);
-    else if (top && preamble[top]) preamble[top].push(line);
+    else if (top === 'chapter') (section ? section.lines : chapter.intro).push(line);
+    else if (top === 'intro') intro.push(line);
   }
 
-  for (const k of Object.keys(preamble)) preamble[k] = trimEdges(preamble[k]);
-  for (const l of levels) {
-    l.intro = trimEdges(l.intro);
-    for (const s of l.sections) {
+  intro = trimEdges(intro);
+  for (const ch of chapters) {
+    ch.intro = trimEdges(ch.intro);
+    for (const s of ch.sections) {
       s.lines = trimEdges(s.lines);
       for (const c of s.cards) Object.assign(c, splitCard(c.lines));
     }
-    l.sections = l.sections.filter((s) => s.heading || s.lines.length || s.cards.length);
+    ch.sections = ch.sections.filter((s) => s.heading || s.lines.length || s.cards.length);
   }
-  return { preamble, levels, cardIds };
+  return { intro, chapters, cardIds };
 }
 
 function splitCard(rawLines) {
@@ -298,22 +300,22 @@ function renderCard(c) {
 
 export function render(model, opts = {}) {
   const date = opts.date || new Date().toISOString().slice(0, 10);
-  const { preamble, levels, cardIds } = model;
-  const block = (id, title, lines) =>
-    lines.length ? `<section id="${id}">\n<h2>${escapeHtml(title)}</h2>\n${renderMarkdown(lines)}\n</section>` : '';
+  const { intro, chapters, cardIds } = model;
+  const introHtml = intro.length ? `<section id="intro">\n${renderMarkdown(intro)}\n</section>` : '';
 
-  const levelHtml = levels
-    .map((l) => {
-      const title = l.n >= 0 ? `Level ${l.n}: ${l.name}` : l.name;
-      const secs = l.sections
+  const chapterHtml = chapters
+    .map((ch) => {
+      const title = ch.id ? `${ch.id} ${ch.name}` : ch.name;
+      const anchor = ch.id ? ch.id.toLowerCase() : slugify(ch.name);
+      const secs = ch.sections
         .map((s) => {
           const h = s.heading ? `<h3>${escapeHtml(s.heading)}</h3>\n` : '';
           const body = s.lines.length ? renderMarkdown(s.lines) + '\n' : '';
           return `<section class="group">\n${h}${body}${s.cards.map(renderCard).join('\n')}\n</section>`;
         })
         .join('\n');
-      const intro = l.intro.length ? renderMarkdown(l.intro) + '\n' : '';
-      return `<section id="${slugify(title)}" class="level">\n<h2>${escapeHtml(title)}</h2>\n${intro}${secs}\n</section>`;
+      const lead = ch.intro.length ? renderMarkdown(ch.intro) + '\n' : '';
+      return `<section id="${anchor}" class="chapter">\n<h2>${escapeHtml(title)}</h2>\n${lead}${secs}\n</section>`;
     })
     .join('\n');
 
@@ -329,16 +331,12 @@ export function render(model, opts = {}) {
     '<body>',
     '<header>',
     '<h1>AI Engineering Handbook</h1>',
-    '<p class="purpose">A personal handbook of AI engineering lessons, each one proved by my own run and confirmed by my mentor.</p>',
     '</header>',
     '<main>',
-    block('chapters', 'Chapters', preamble.chapters),
-    block('mindset-rules', 'Mindset rules', preamble.mindset),
-    block('error-quick-reference', 'Error quick reference', preamble.errors),
-    block('how-to-use', 'How to use this manual', preamble.howto),
-    levelHtml,
+    introHtml,
+    chapterHtml,
     '</main>',
-    `<footer><p>CC BY 4.0 · generated ${date} from the Bible, ${cardIds.length} cards</p></footer>`,
+    `<footer><p>CC BY 4.0 · generated ${date} from the Handbook, ${cardIds.length} cards</p></footer>`,
     '</body>',
     '</html>',
     '',
@@ -353,13 +351,13 @@ export function build(md, opts = {}) {
 
 // ---------- CLI ----------
 
-// Optional argv: [2] = source markdown path (default: the real Bible), [3] = output dir.
+// Optional argv: [2] = source markdown path (default: the real Handbook), [3] = output dir.
 // Without [2] the output goes to ROOT/dist. With a custom [2] the build writes only if [3]
 // is given (to that dir); otherwise it just parses and prints the card count. This lets
 // tests exercise the CLI on fixtures without touching dist/.
 function main() {
   const customSrc = process.argv[2];
-  const src = customSrc ? resolve(customSrc) : join(ROOT, 'source', 'AI_Engineering_Bible.md');
+  const src = customSrc ? resolve(customSrc) : join(ROOT, 'source', 'AI_Engineering_Handbook.md');
   const outDir = customSrc ? (process.argv[3] ? resolve(process.argv[3]) : null) : join(ROOT, 'dist');
   const { html, cards } = build(readFileSync(src, 'utf8'));
   if (outDir) {

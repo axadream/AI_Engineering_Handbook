@@ -1,6 +1,4 @@
-# Test Bible
-
-## How to use this manual
+# Test Handbook
 
 Intro line.
 
@@ -8,7 +6,11 @@ Intro line.
 
 Read the cards in order.
 
-## Level 0: Foundations
+## C01 Foundations
 
-#### L0-001 Plain card
+#### C01-001 Plain card
 **Rule:** keep it.
+<!-- END:C01 -->
+
+## C02 Still empty
+<!-- END:C02 -->
