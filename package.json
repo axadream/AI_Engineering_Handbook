@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Static handbook generated from a personal AI Engineering Bible.",
+  "description": "Static handbook generated from a personal AI Engineering Handbook.",
   "license": "CC-BY-4.0",
   "engines": {
     "node": ">=20"

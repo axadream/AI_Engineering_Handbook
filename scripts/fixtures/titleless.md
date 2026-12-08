@@ -1,6 +1,6 @@
-# Test Bible
+# Test Handbook
 
-## Level 0: Foundations
+## C01 Foundations
 
-#### L0-001
+#### C01-001
 **Rule:** no title here.
