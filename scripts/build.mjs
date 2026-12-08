@@ -6,8 +6,9 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 // Card IDs have the shape handbook_tool.py accepts: C01-001.
-const CARD_RE = /^#### ([A-Z]\d+-\d{3})\s+(.+?)\s*$/;
-const TITLELESS_CARD_RE = /^#### [A-Z]\d+-\d{3}\s*$/;
+const CARD_ID = String.raw`[A-Z]\d+-\d{3}`;
+const CARD_RE = new RegExp(String.raw`^#### (${CARD_ID})\s+(.+?)\s*$`);
+const TITLELESS_CARD_RE = new RegExp(String.raw`^#### ${CARD_ID}\s*$`);
 const CHAPTER_RE = /^([A-Z]\d+)\s+(.+)$/;
 const HEADING_RE = /^(#{1,6})\s+(.*?)\s*$/;
 const FENCE_RE = /^\s*```/;
@@ -17,6 +18,10 @@ const HR_RE = /^(-{3,}|\*{3,})$/;
 
 const isHr = (l) => HR_RE.test(l.trim());
 const hasPending = (s) => s.includes('PENDING');
+const anchorId = (id) => id.toLowerCase();
+// Applies onCode to the content of each `code` span and onText to the rest.
+const mapSpans = (text, onCode, onText) =>
+  text.split(/(`[^`]+`)/).map((p, i) => (i % 2 ? onCode(p.slice(1, -1)) : onText(p))).join('');
 
 export function escapeHtml(s) {
   return String(s)
@@ -207,18 +212,18 @@ function splitCard(rawLines) {
 // ---------- markdown subset renderer ----------
 
 function inline(text) {
-  const parts = text.split(/(`[^`]+`)/);
-  return parts
-    .map((p, i) => {
-      if (i % 2 === 1) return `<code>${escapeHtml(p.slice(1, -1))}</code>`;
+  return mapSpans(
+    text,
+    (code) => `<code>${escapeHtml(code)}</code>`,
+    (p) => {
       let s = escapeHtml(p);
       s = s.replace(/\[([^\]]+)\]\((#[\w-]+)\)/g, '<a href="$2">$1</a>');
       s = s.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
       s = s.replace(/(^|[^\w*])\*(?!\s)(.+?)\*(?![\w*])/g, '$1<em>$2</em>');
       s = s.replace(/(^|[^\w])_(?!\s)(.+?)_(?!\w)/g, '$1<em>$2</em>');
       return s;
-    })
-    .join('');
+    },
+  );
 }
 
 const LIST_RE = /^\s*([-*+]|\d+\.)\s+(.*)$/;
@@ -303,7 +308,7 @@ function renderCard(c) {
   const fields = c.fields.map((f) => `<div class="field">${renderMarkdown(f)}</div>`).join('\n');
   const conf = c.confirmed ? `\n<p class="confirmed">${inline(c.confirmed)}</p>` : '';
   return (
-    `<article id="${c.id.toLowerCase()}" class="card">\n` +
+    `<article id="${anchorId(c.id)}" class="card">\n` +
     `<h4><span class="card-id">${escapeHtml(c.id)}</span> ${inline(c.title)}</h4>\n${fields}${conf}\n</article>`
   );
 }
@@ -358,28 +363,27 @@ export function render(model, opts = {}) {
 
 const SITE_URL = 'https://alepax.com/AI_Engineering_Handbook/';
 // A row of the INDEX.md card list: | C01-001 | title | 2026-01-31 |
-const INDEX_ROW_RE = /^\| ([A-Z]\d+-\d{3}) \|.*\| (\d{4}-\d{2}-\d{2}) \|\s*$/gm;
+const INDEX_ROW_RE = new RegExp(String.raw`^\| (${CARD_ID}) \|.*\| (\d{4}-\d{2}-\d{2}) \|\s*$`, 'gm');
 
 // Inline Markdown -> plain text; code spans keep their content verbatim.
 const plain = (text) =>
-  text
-    .split(/(`[^`]+`)/)
-    .map((p, i) => (i % 2 ? p.slice(1, -1) : p.replace(/\[([^\]]+)\]\([^)]*\)/g, '$1').replace(/\*\*/g, '')))
-    .join('');
+  mapSpans(text, (code) => code, (p) => p.replace(/\[([^\]]+)\]\([^)]*\)/g, '$1').replace(/\*\*/g, ''));
+
+const RULE_LABEL = '**Rule:**';
 
 function ruleSummary(card) {
-  const field = card.fields.find((f) => f[0].startsWith('**Rule:**'));
+  const field = card.fields.find((f) => f[0].startsWith(RULE_LABEL));
   if (!field) return '';
-  const text = field.map((l) => l.trim()).join(' ').slice('**Rule:**'.length).trim();
+  const text = field.map((l) => l.trim()).join(' ').slice(RULE_LABEL.length).trim();
   return hasPending(text) ? '' : plain(text);
 }
 
 // The newest cards by their INDEX.md date; on the same date the later row is newer.
-export function latest(model, indexMd, limit = 3) {
+export function latest(model, indexMd = '', limit = 3) {
   const cards = new Map(
     model.chapters.flatMap((ch) => ch.sections.flatMap((s) => s.cards)).map((c) => [c.id, c]),
   );
-  return [...indexMd.replace(/\r\n?/g, '\n').matchAll(INDEX_ROW_RE)]
+  return [...indexMd.matchAll(INDEX_ROW_RE)]
     .map((m) => ({ card: cards.get(m[1]), date: m[2] }))
     .filter((row) => row.card)
     .reverse()
@@ -390,13 +394,13 @@ export function latest(model, indexMd, limit = 3) {
       title: plain(card.title),
       date,
       summary: ruleSummary(card),
-      url: `${SITE_URL}#${card.id.toLowerCase()}`,
+      url: `${SITE_URL}#${anchorId(card.id)}`,
     }));
 }
 
 export function build(md, opts = {}) {
   const model = parse(md);
-  return { html: render(model, opts), cards: model.cardIds.length, latest: latest(model, opts.index || '') };
+  return { html: render(model, opts), cards: model.cardIds.length, latest: latest(model, opts.index) };
 }
 
 // ---------- CLI ----------
