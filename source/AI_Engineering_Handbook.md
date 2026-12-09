@@ -8,6 +8,22 @@ A missed quiz answer sets a card to `needs review` until I pass it again.
 **How to use:** daily recall (one card, 10 min) · weekly rewrite from memory (one card, 20 min) · spaced repeat after 1 day, 1 week, 1 month.
 
 ## C01 Learn Python for Beginners
+#### C01-001 + depends on types; int()/str() convert
+**Rule:** With plus we can join, add. TypeError is happening when the + is used between different value types.
+**My working code:**
+```py
+print("test1" + "test2")
+print(23 + 22)
+print(int("250") + 75)
+print("250" + str(75))
+print("test1" + 22)
+```
+Output: test1test2 / 45 / 325 / 25075 / TypeError: can only concatenate str (not "int") to str
+**Predict, then run:** What does print("250" + "75") print, and why?
+**Common mistake / drill:** Writing "250" + 75 and expecting 325. Read the last line of the traceback first, then convert one side with int() or str().
+**Self-test:** Make print("10" + 5) print 15, then make it print 105.
+_Confirmed 2026-12-09 · C01 · Docs: Python Tutorial, An Informal Introduction to Python; built-in int, float, str · Last quizzed: never_
+
 <!-- END:C01 -->
 
 ## C02 Learn Object Oriented Programming
