@@ -6,6 +6,7 @@ import { dirname, join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { spawnSync } from 'node:child_process';
 import { parse, build } from './build.mjs';
+import { assertInOrder } from './assert-in-order.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const fixture = (n) => readFileSync(join(here, 'fixtures', n), 'utf8');
@@ -148,11 +149,82 @@ test('latest omits PENDING cards and PENDING rules', () => {
   assert.deepEqual(build(md, { index }).latest.map((c) => [c.id, c.summary]), [['C01-002', '']]);
 });
 
-test('chapters are anchored by ID, an empty one still renders', () => {
+test('chapters are anchored by ID, one without cards has no section', () => {
   const { html } = build(fixture('howto.md'));
   assert.match(html, /<section id="c01" class="chapter">\n<h2>C01 Foundations<\/h2>/);
-  assert.match(html, /<section id="c02" class="chapter">\n<h2>C02 Still empty<\/h2>/);
+  assert.ok(!html.includes('id="c02"'));
+  assert.ok(!html.includes('Still empty'));
   assert.match(html, /<article id="c01-001" class="card">/);
+});
+
+const trackMd = (...ids) => `| ID | Title |\n|---|---|\n${ids.map((id) => `| ${id} | Title ${id} |`).join('\n')}\n`;
+const footer = (date, concept) => `_Confirmed ${date} · C01${concept ? ` · Concept: ${concept}` : ''} · Docs: x_`;
+const h3s = (html) => [...html.matchAll(/<h3>(.*?)<\/h3>/g)].map((m) => m[1]);
+
+test('contents and chapter sections follow the track order', () => {
+  const md = '## C01 A\n\n#### C01-001 One\n\n## B1 B\n\n#### B1-001 Two\n';
+  const { html } = build(md, { track: trackMd('B1', 'C02', 'C01') });
+  const [contents] = /<nav id="contents">[\s\S]*?<\/nav>/.exec(html);
+  assert.deepEqual([...contents.matchAll(/(\w+) Title \1/g)].map((m) => m[1]), ['B1', 'C02', 'C01']);
+  assert.ok(contents.includes('<a href="#c01">C01 Title C01</a> <span class="meta">1 card</span>'));
+  assert.ok(html.indexOf('<section id="b1"') < html.indexOf('<section id="c01"'));
+});
+
+test('a chapter without cards is "coming next" and not linked', () => {
+  const md = '## C01 A\n\n#### C01-001 One\n\n## C02 B\n<!-- END:C02 -->\n';
+  const { html } = build(md, { track: trackMd('C01', 'C02') });
+  assert.ok(html.includes('<li>C02 Title C02 <span class="meta">coming next</span></li>'));
+  assert.ok(!html.includes('href="#c02"'));
+  assert.ok(!html.includes('<section id="c02"'));
+});
+
+test('cards are grouped by Concept, ordered by the first confirmed card', () => {
+  const md = cardsMd(
+    ['C01-001', footer('2026-03-01', 'Loops')],
+    ['C01-002', footer('2026-02-01', 'Types, values')],
+    ['C01-003', footer('2026-01-01', 'Loops')],
+  );
+  const { html } = build(md, { track: trackMd('C01') });
+  assert.deepEqual(h3s(html), ['Loops', 'Types, values']);
+  assert.deepEqual([...html.matchAll(/<article id="(.*?)"/g)].map((m) => m[1]), ['c01-001', 'c01-003', 'c01-002']);
+  assert.ok(html.includes('<ul><li>Loops</li><li>Types, values</li></ul>'));
+});
+
+test('a card without a Concept goes under "General"', () => {
+  const md = cardsMd(['C01-001', footer('2026-01-01')], ['C01-002', 'no footer'], ['C01-003', footer('2026-02-01', 'Loops')]);
+  assert.deepEqual(h3s(build(md).html), ['General', 'Loops']);
+});
+
+test('a card whose chapter is not in the track fails the build', () => {
+  const md = '## C12 Jobs\n\n#### C12-001 One\n';
+  assert.throws(() => build(md, { track: trackMd('C01') }), /Card C12-001: chapter C12 is not in TRACK\.md/);
+});
+
+test('a card outside its own chapter fails the build', () => {
+  const md = '## C01 A\n\n#### C02-001 One\n';
+  assert.throws(() => build(md, { track: trackMd('C01', 'C02') }), /Card C02-001 is outside its "## C02" chapter/);
+});
+
+test('a track with no rows or a repeated ID fails the build', () => {
+  for (const empty of ['', '# Track\n']) assert.throws(() => build('## C01 A\n', { track: empty }), /TRACK\.md has no/);
+  for (const row of ['| c02 | Title |', '| C02 |', '| C02 | |']) {
+    assert.throws(() => build('## C01 A\n', { track: `${trackMd('C01')}${row}\n` }), /Bad row in TRACK\.md/, row);
+  }
+  assert.throws(() => build('## C01 A\n', { track: trackMd('C01', 'C01') }), /Duplicate chapter ID in TRACK\.md: C01/);
+});
+
+test('"How this handbook works" renders after the chapters, wherever it is in the source', () => {
+  const md = '# T\n\nIntro.\n\n## How this handbook works\n### Cards\nHOWTEXT\n\n## C01 A\n\n#### C01-001 One\n';
+  const { html } = build(md, { track: trackMd('C01') });
+  assertInOrder(html, ['Intro.', '<nav id="contents">', '<section id="c01"', '<section id="how-this-handbook-works">', 'HOWTEXT']);
+  assert.ok(html.includes('<strong>Cards</strong>'));
+});
+
+test('a repeated chapter block continues the same chapter', () => {
+  const md = '## C01 A\n\nFirst.\n\n## C01 A\n\nSecond.\n\n#### C01-001 One\n';
+  const { chapters } = parse(md);
+  assert.equal(chapters.length, 1);
+  assert.deepEqual(chapters[0].intro.filter(Boolean), ['First.', 'Second.']);
 });
 
 test('text under a later # heading is not pulled into the intro', () => {
