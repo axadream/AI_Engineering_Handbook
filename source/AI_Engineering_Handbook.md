@@ -23,6 +23,26 @@ print("test1" + 22)
 **Self-test:** Make print("10" + 5) print 15, then make it print 105.
 _Confirmed 2026-12-09 · C01 · Concept: Variables, types and expressions · Docs: Python Tutorial, An Informal Introduction to Python; built-in int, float, str · Last quizzed: never_
 
+#### C01-002 int, bool and str: quotes decide the type
+**Rule:** True is a boolean value, while "True" is just a string.
+**My working code:**
+```py
+player_health = 100
+player_has_magic = True
+
+# don't touch below this line
+print("player_health is a/an", type(player_health).__name__)
+print("player_has_magic is a/an", type(player_has_magic).__name__)
+
+# output:
+# player_health is a/an int
+# player_has_magic is a/an bool
+```
+**Predict, then run:** What type does `type("100").__name__` report, and what about `type(100).__name__`?
+**Common mistake / drill:** Putting quotes around a number or around True/False, which turns it into a str.
+**Self-test:** Make `x = "False"` a real bool and prove it with `print(type(x).__name__)`.
+_Confirmed 2026-12-10 · C01 · Concept: Variables, types and expressions · Docs: Python Tutorial, Built-in Types (Library Reference) · Last quizzed: never_
+
 <!-- END:C01 -->
 
 ## C02 Learn Object Oriented Programming
