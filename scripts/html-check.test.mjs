@@ -4,11 +4,13 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { build } from './build.mjs';
+import { assertInOrder } from './assert-in-order.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, '..');
 const source = readFileSync(join(root, 'source', 'AI_Engineering_Handbook.md'), 'utf8');
-const { html, cards } = build(source);
+const track = readFileSync(join(root, 'source', 'TRACK.md'), 'utf8');
+const { html, cards } = build(source, { track });
 const css = readFileSync(join(root, 'site.css'), 'utf8');
 
 const count = (re) => (html.match(re) || []).length;
@@ -17,6 +19,17 @@ test('all id attributes are unique', () => {
   const ids = [...html.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]);
   assert.ok(ids.length > 0);
   assert.equal(new Set(ids).size, ids.length, `duplicate ids: ${ids.filter((x, i) => ids.indexOf(x) !== i).join(', ')}`);
+});
+
+test('the page reads intro, contents, C01 by concept, then how it works', () => {
+  assertInOrder(html, [
+    '<section id="intro">',
+    '<nav id="contents">',
+    '<section id="c01" class="chapter">',
+    '<h3>Variables, types and expressions</h3>',
+    '<article id="c01-001"',
+    '<section id="how-this-handbook-works">',
+  ]);
 });
 
 test('no external URLs in the output', () => {

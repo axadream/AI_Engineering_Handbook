@@ -40,6 +40,9 @@ h1 { font-size: 1.75rem; line-height: 1.2; margin: .5rem 0; }
 h2 { font-size: 1.4rem; margin: 2.5rem 0 1rem; padding-bottom: .25rem; border-bottom: 1px solid var(--border); scroll-margin-top: 1rem; }
 h3 { font-size: 1.15rem; margin: 2rem 0 .75rem; color: var(--accent); scroll-margin-top: 1rem; }
 section.group { margin-bottom: 1.5rem; }
+#contents > ul { list-style: none; padding-left: 0; }
+#contents li { margin: .25rem 0; }
+.meta { color: var(--muted); font-size: .85rem; margin-left: .35rem; }
 ul, ol { padding-left: 1.4rem; }
 article.card {
   border: 1px solid var(--border);

@@ -1,11 +1,6 @@
 # AI Engineering Handbook
 
-My personal manual: only what I proved myself and my mentor confirmed. Version: see INDEX.md.
-
-**Card format:** Rule · My working code · Predict, then run · Common mistake / drill · Self-test · footer.
-A missed quiz answer sets a card to `needs review` until I pass it again.
-
-**How to use:** daily recall (one card, 10 min) · weekly rewrite from memory (one card, 20 min) · spaced repeat after 1 day, 1 week, 1 month.
+These are my AI engineering notes, with each idea proved by my own code. Read a card top down: the Rule, then the code, then try it yourself. Licensed under CC BY 4.0.
 
 ## C01 Learn Python for Beginners
 #### C01-001 + depends on types; int()/str() convert
@@ -26,9 +21,17 @@ print("test1" + 22)
 **Predict, then run:** What does print("250" + "75") print, and why?
 **Common mistake / drill:** Writing "250" + 75 and expecting 325. Read the last line of the traceback first, then convert one side with int() or str().
 **Self-test:** Make print("10" + 5) print 15, then make it print 105.
-_Confirmed 2026-12-09 · C01 · Docs: Python Tutorial, An Informal Introduction to Python; built-in int, float, str · Last quizzed: never_
+_Confirmed 2026-12-09 · C01 · Concept: Variables, types and expressions · Docs: Python Tutorial, An Informal Introduction to Python; built-in int, float, str · Last quizzed: never_
 
 <!-- END:C01 -->
 
 ## C02 Learn Object Oriented Programming
 <!-- END:C02 -->
+
+## How this handbook works
+Only what I proved myself and my mentor confirmed goes in.
+
+**Card format:** Rule · My working code · Predict, then run · Common mistake / drill · Self-test · footer.
+A missed quiz answer sets a card to `needs review` until I pass it again.
+
+**How to use:** daily recall (one card, 10 min) · weekly rewrite from memory (one card, 20 min) · spaced repeat after 1 day, 1 week, 1 month.

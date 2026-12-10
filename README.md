@@ -15,6 +15,8 @@ The source of truth is `source/AI_Engineering_Handbook.md`; `source/INDEX.md` li
 
 GitHub Pages then deploys through the workflow in `.github/workflows/pages.yml`. The build also writes [`latest.json`](https://alepax.com/AI_Engineering_Handbook/latest.json), a list of the three newest cards.
 
+The contents and chapter order come from `source/TRACK.md`; the build fails on a card whose chapter is not listed there. Within a chapter, cards are grouped by the `Concept: <name>` field in their footer, or under "General".
+
 To build and test locally:
 
 ```sh

@@ -6,10 +6,17 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 // Card IDs have the shape handbook_tool.py accepts: C01-001.
-const CARD_ID = String.raw`[A-Z]\d+-\d{3}`;
+const CHAPTER_ID = String.raw`[A-Z]\d+`;
+const CARD_ID = String.raw`${CHAPTER_ID}-\d{3}`;
 const CARD_RE = new RegExp(String.raw`^#### (${CARD_ID})\s+(.+?)\s*$`);
 const TITLELESS_CARD_RE = new RegExp(String.raw`^#### ${CARD_ID}\s*$`);
-const CHAPTER_RE = /^([A-Z]\d+)\s+(.+)$/;
+const CHAPTER_RE = new RegExp(String.raw`^(${CHAPTER_ID})\s+(.+)$`);
+// The one ## heading that is not a chapter; its text is rendered after the chapters.
+const HOW_TITLE = 'How this handbook works';
+// A row of the TRACK.md table: | C01 | title |
+const TRACK_ROW_RE = new RegExp(String.raw`^\|\s*(${CHAPTER_ID})\s*\|\s*([^|\s][^|]*?)\s*\|\s*$`);
+// The table's header and separator lines.
+const TRACK_HEAD_RE = /^\|\s*ID\s*\||^\|[-:|\s]+$/;
 const HEADING_RE = /^(#{1,6})\s+(.*?)\s*$/;
 const FENCE_RE = /^\s*```/;
 const HR_RE = /^(-{3,}|\*{3,})$/;
@@ -49,16 +56,31 @@ function trimEdges(lines) {
 
 // ---------- parse ----------
 
+export function parseTrack(md) {
+  const track = md
+    .split(/\r?\n/)
+    .filter((line) => line.startsWith('|') && !TRACK_HEAD_RE.test(line))
+    .map((line) => {
+      const m = TRACK_ROW_RE.exec(line);
+      if (!m) throw new Error(`Bad row in TRACK.md: "${line}". Expected "| <ID> | <title> |".`);
+      return { id: m[1], title: m[2] };
+    });
+  if (!track.length) throw new Error('TRACK.md has no "| ID | Title |" rows');
+  const dup = track.find((t, i) => track.findIndex((u) => u.id === t.id) !== i);
+  if (dup) throw new Error(`Duplicate chapter ID in TRACK.md: ${dup.id}`);
+  return track;
+}
+
 export function parse(md) {
   const lines = md.replace(/\r\n?/g, '\n').split('\n');
-  let intro = [];
+  const front = { intro: [], how: [] }; // the text before and after the chapters
   const chapters = [];
   const cardIds = [];
   const seen = new Set();
 
   let inFence = false;
   let privateLevel = 0; // heading level that started a private block, 0 = none
-  let top = 'intro'; // 'intro' | 'chapter' | null (dropped)
+  let top = 'intro'; // 'intro' | 'chapter' | 'how' | null (dropped)
   let chapter = null;
   let seenH2 = false;
   let section = null;
@@ -133,6 +155,10 @@ export function parse(md) {
           privateLevel = 2;
           continue;
         }
+        if (text === HOW_TITLE) {
+          top = 'how';
+          continue;
+        }
         const m = CHAPTER_RE.exec(text);
         if (!m) {
           throw new Error(
@@ -140,8 +166,10 @@ export function parse(md) {
           );
         }
         top = 'chapter';
-        chapter = { id: m[1], name: m[2], sections: [], intro: [] };
-        chapters.push(chapter);
+        // A second "##" block with the same ID continues the chapter.
+        chapter = chapters.find((c) => c.id === m[1]);
+        if (chapter) chapter.intro.push('');
+        else chapters.push((chapter = { id: m[1], name: m[2], sections: [], intro: [] }));
         continue;
       }
       if (depth === 3) {
@@ -154,8 +182,8 @@ export function parse(md) {
         if (top === 'chapter') {
           section = { heading: text, lines: [], cards: [] };
           chapter.sections.push(section);
-        } else if (top === 'intro') {
-          intro.push(`**${text}**`);
+        } else {
+          front[top]?.push(`**${text}**`);
         }
         continue;
       }
@@ -168,10 +196,9 @@ export function parse(md) {
 
     if (card) card.lines.push(line);
     else if (top === 'chapter') (section ? section.lines : chapter.intro).push(line);
-    else if (top === 'intro') intro.push(line);
+    else front[top]?.push(line);
   }
 
-  intro = trimEdges(intro);
   for (const ch of chapters) {
     ch.intro = trimEdges(ch.intro);
     for (const s of ch.sections) {
@@ -180,7 +207,7 @@ export function parse(md) {
     }
     ch.sections = ch.sections.filter((s) => s.heading || s.lines.length || s.cards.length);
   }
-  return { intro, chapters, cardIds };
+  return { intro: trimEdges(front.intro), how: trimEdges(front.how), chapters, cardIds };
 }
 
 function splitCard(rawLines) {
@@ -208,7 +235,11 @@ function splitCard(rawLines) {
     }
     cur.lines.push(line);
   }
-  return { fields: fields.map((f) => trimEdges(f.lines)), confirmed };
+  // Footer: "Confirmed <date> · <chapter> · Concept: <name> · ..."
+  const date = /^Confirmed (\d{4}-\d{2}-\d{2})/.exec(confirmed ?? '')?.[1] ?? null;
+  const name = /·\s*Concept:\s*([^·]+)/.exec(confirmed ?? '')?.[1].trim();
+  const concept = name && !hasPending(name) ? name : null;
+  return { fields: fields.map((f) => trimEdges(f.lines)), confirmed, date, concept };
 }
 
 // ---------- markdown subset renderer ----------
@@ -315,26 +346,78 @@ function renderCard(c) {
   );
 }
 
+const chapterCards = (ch) => ch.sections.flatMap((s) => s.cards);
+
+// Cards by their footer Concept. The group with the earliest confirmed card comes first;
+// on the same date, source order. A card without a date counts as the newest.
+function conceptGroups(cards) {
+  const groups = new Map();
+  for (const c of cards) {
+    const name = c.concept ?? 'General';
+    const g = groups.get(name) ?? { name, first: '9999', cards: [] };
+    if (c.date && c.date < g.first) g.first = c.date;
+    g.cards.push(c);
+    groups.set(name, g);
+  }
+  return [...groups.values()].sort((a, b) => a.first.localeCompare(b.first));
+}
+
+// With a track, chapters follow its order and titles, and every card must belong to it.
+function orderChapters(chapters, track) {
+  const filled = chapters.filter((ch) => chapterCards(ch).length);
+  if (!track) return filled;
+  const known = new Set(track.map((t) => t.id));
+  for (const ch of filled) {
+    for (const { id } of chapterCards(ch)) {
+      const chapterId = id.split('-')[0];
+      if (!known.has(chapterId)) throw new Error(`Card ${id}: chapter ${chapterId} is not in TRACK.md`);
+      if (chapterId !== ch.id) throw new Error(`Card ${id} is outside its "## ${chapterId}" chapter`);
+    }
+  }
+  return track.flatMap(({ id, title }) => {
+    const ch = filled.find((c) => c.id === id);
+    return ch ? [{ ...ch, name: title }] : [];
+  });
+}
+
+function renderContents(track, chapters) {
+  const items = track.map(({ id, title }) => {
+    const label = escapeHtml(`${id} ${title}`);
+    const ch = chapters.find((c) => c.id === id);
+    if (!ch) return `<li>${label} <span class="meta">coming next</span></li>`;
+    const cards = chapterCards(ch);
+    const count = `${cards.length} ${cards.length === 1 ? 'card' : 'cards'}`;
+    const concepts = conceptGroups(cards).map((g) => `<li>${inline(g.name)}</li>`).join('');
+    return `<li><a href="#${anchorId(id)}">${label}</a> <span class="meta">${count}</span><ul>${concepts}</ul></li>`;
+  });
+  return `<nav id="contents">\n<h2>Contents</h2>\n<ul>\n${items.join('\n')}\n</ul>\n</nav>`;
+}
+
+function renderChapter(ch) {
+  const title = ch.id ? `${ch.id} ${ch.name}` : ch.name;
+  const anchor = ch.id ? anchorId(ch.id) : slugify(ch.name);
+  const lead = ch.intro.length ? renderMarkdown(ch.intro) + '\n' : '';
+  // Prose written under a source "###" heading is kept; the cards are grouped by concept.
+  const prose = ch.sections
+    .filter((s) => s.lines.length)
+    .map((s) => (s.heading ? `<h3>${escapeHtml(s.heading)}</h3>\n` : '') + renderMarkdown(s.lines) + '\n')
+    .join('');
+  const groups = conceptGroups(chapterCards(ch))
+    .map((g) => `<section class="group">\n<h3>${inline(g.name)}</h3>\n${g.cards.map(renderCard).join('\n')}\n</section>`)
+    .join('\n');
+  return `<section id="${anchor}" class="chapter">\n<h2>${escapeHtml(title)}</h2>\n${lead}${prose}${groups}\n</section>`;
+}
+
 export function render(model, opts = {}) {
   const date = opts.date || new Date().toISOString().slice(0, 10);
-  const { intro, chapters, cardIds } = model;
+  const { intro, how, cardIds } = model;
+  const chapters = orderChapters(model.chapters, opts.track);
   const introHtml = intro.length ? `<section id="intro">\n${renderMarkdown(intro)}\n</section>` : '';
-
-  const chapterHtml = chapters
-    .map((ch) => {
-      const title = ch.id ? `${ch.id} ${ch.name}` : ch.name;
-      const anchor = ch.id ? ch.id.toLowerCase() : slugify(ch.name);
-      const secs = ch.sections
-        .map((s) => {
-          const h = s.heading ? `<h3>${escapeHtml(s.heading)}</h3>\n` : '';
-          const body = s.lines.length ? renderMarkdown(s.lines) + '\n' : '';
-          return `<section class="group">\n${h}${body}${s.cards.map(renderCard).join('\n')}\n</section>`;
-        })
-        .join('\n');
-      const lead = ch.intro.length ? renderMarkdown(ch.intro) + '\n' : '';
-      return `<section id="${anchor}" class="chapter">\n<h2>${escapeHtml(title)}</h2>\n${lead}${secs}\n</section>`;
-    })
-    .join('\n');
+  const contentsHtml = opts.track ? renderContents(opts.track, chapters) : '';
+  const chapterHtml = chapters.map(renderChapter).join('\n');
+  const howHtml = how.length
+    ? `<section id="${slugify(HOW_TITLE)}">\n<h2>${HOW_TITLE}</h2>\n${renderMarkdown(how)}\n</section>`
+    : '';
 
   const parts = [
     '<!doctype html>',
@@ -351,7 +434,9 @@ export function render(model, opts = {}) {
     '</header>',
     '<main>',
     introHtml,
+    contentsHtml,
     chapterHtml,
+    howHtml,
     '</main>',
     `<footer><p>CC BY 4.0 · generated ${date} from the Handbook, ${cardIds.length} cards</p></footer>`,
     '</body>',
@@ -392,9 +477,7 @@ function ruleSummary(card) {
 
 // The newest cards by their INDEX.md date; on the same date the later row is newer.
 export function latest(model, indexMd = '', limit = 3) {
-  const cards = new Map(
-    model.chapters.flatMap((ch) => ch.sections.flatMap((s) => s.cards)).map((c) => [c.id, c]),
-  );
+  const cards = new Map(model.chapters.flatMap(chapterCards).map((c) => [c.id, c]));
   return [...indexMd.matchAll(INDEX_ROW_RE)]
     .map((m) => ({ card: cards.get(m[1]), date: m[2] }))
     .filter((row) => row.card)
@@ -412,7 +495,13 @@ export function latest(model, indexMd = '', limit = 3) {
 
 export function build(md, opts = {}) {
   const model = parse(md);
-  return { html: render(model, opts), cards: model.cardIds.length, latest: latest(model, opts.index) };
+  // An empty TRACK.md must fail, not switch the chapter check off.
+  const track = opts.track === undefined ? null : parseTrack(opts.track);
+  return {
+    html: render(model, { date: opts.date, track }),
+    cards: model.cardIds.length,
+    latest: latest(model, opts.index),
+  };
 }
 
 // ---------- CLI ----------
@@ -425,11 +514,16 @@ function main() {
   const customSrc = process.argv[2];
   const src = customSrc ? resolve(customSrc) : join(ROOT, 'source', 'AI_Engineering_Handbook.md');
   const outDir = customSrc ? (process.argv[3] ? resolve(process.argv[3]) : null) : join(ROOT, 'dist');
-  // INDEX.md sits next to the source and carries the card dates for latest.json.
-  const indexPath = join(dirname(src), 'INDEX.md');
-  // Only a custom source may lack it; for the real Handbook a missing file fails the build.
-  const index = !customSrc || existsSync(indexPath) ? readFileSync(indexPath, 'utf8') : '';
-  const { html, cards, latest: newest } = build(readFileSync(src, 'utf8'), { index });
+  // INDEX.md (card dates for latest.json) and TRACK.md (chapter order) sit next to the source.
+  // Only a custom source may lack them; for the real Handbook a missing file fails the build.
+  const sibling = (name) => {
+    const path = join(dirname(src), name);
+    return !customSrc || existsSync(path) ? readFileSync(path, 'utf8') : undefined;
+  };
+  const { html, cards, latest: newest } = build(readFileSync(src, 'utf8'), {
+    index: sibling('INDEX.md'),
+    track: sibling('TRACK.md'),
+  });
   if (outDir) {
     mkdirSync(outDir, { recursive: true });
     writeFileSync(join(outDir, 'index.html'), html, 'utf8');
