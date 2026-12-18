@@ -43,6 +43,25 @@ print("player_has_magic is a/an", type(player_has_magic).__name__)
 **Self-test:** Make `x = "False"` a real bool and prove it with `print(type(x).__name__)`.
 _Confirmed 2026-12-10 · C01 · Concept: Variables, types and expressions · Docs: Python Tutorial, Built-in Types (Library Reference) · Last quizzed: never_
 
+#### C01-004 return gives a value back, print only shows it
+**Rule:** The return keyword gives a value back from the function, while print only prints the value out.
+**My working code:**
+```py
+def f(a, b):
+    print(a + b)
+
+x = f(2, 3)
+print(x)
+
+# output:
+# 5
+# None
+```
+**Predict, then run:** What does `x` hold after `x = f(2, 3)` when `f` only prints `a + b` and has no return?
+**Common mistake / drill:** Using print inside a function and expecting to use the result later. The call gives back None, so the value is lost.
+**Self-test:** Take a function that builds a title string and prints it. Change it so the caller can store the title in a variable and print it later.
+_Confirmed 2026-12-17 · C01 · Concept: Functions and scope · Docs: Python Tutorial, More Control Flow Tools, Defining Functions · Last quizzed: never_
+
 <!-- END:C01 -->
 
 ## C02 Learn Object Oriented Programming
