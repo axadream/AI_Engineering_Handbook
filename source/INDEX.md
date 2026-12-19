@@ -4,6 +4,7 @@ Card list for the Handbook. Insert cards with tools/handbook_tool.py, never by h
 ## Update log
 | Version | Date | Change |
 |---|---|---|
+| v1.4 | 2026-12-19 | Added C01-005. |
 | v1.3 | 2026-12-17 | Added C01-004. |
 | v1.2 | 2026-12-10 | Added C01-002. |
 | v1.1 | 2026-12-09 | Added C01-001. |
@@ -15,3 +16,4 @@ Card list for the Handbook. Insert cards with tools/handbook_tool.py, never by h
 | C01-001 | + depends on types; int()/str() convert | 2026-12-09 |
 | C01-002 | int, bool and str: quotes decide the type | 2026-12-10 |
 | C01-004 | return gives a value back, print only shows it | 2026-12-17 |
+| C01-005 | NameError vs TypeError; define a function before calling it | 2026-12-19 |

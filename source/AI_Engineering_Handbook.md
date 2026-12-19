@@ -62,6 +62,26 @@ print(x)
 **Self-test:** Take a function that builds a title string and prints it. Change it so the caller can store the title in a variable and print it later.
 _Confirmed 2026-12-17 · C01 · Concept: Functions and scope · Docs: Python Tutorial, More Control Flow Tools, Defining Functions · Last quizzed: never_
 
+#### C01-005 NameError vs TypeError; define a function before calling it
+**Rule:** NameError appears when Python detects an issue with a name (here: main was called before it was defined), while TypeError appears when a value of the wrong type is used.
+**My working code:**
+```py
+main()
+
+def main():
+    print("Fantasy Quest is booting up...")
+    print("Game is running!")
+
+# output:
+# Traceback (most recent call last):
+#   File "<string>", line 1, in <module>
+# NameError: name 'main' is not defined. Did you mean: 'min'?
+```
+**Predict, then run:** What happens if the `main()` call is moved below the `def`, and why?
+**Common mistake / drill:** Calling a function above its `def`. Python reads top to bottom, so the name doesn't exist yet. Read the last line of the traceback first.
+**Self-test:** Write one line that raises a NameError and one that raises a TypeError, and say in one sentence what differs.
+_Confirmed 2026-12-19 · C01 · Concept: Errors and debugging · Docs: Python Tutorial, Errors and Exceptions · Last quizzed: never_
+
 <!-- END:C01 -->
 
 ## C02 Learn Object Oriented Programming
