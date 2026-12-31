@@ -154,6 +154,28 @@ max_health = get_max_health(modifier, level)
 **Self-test:** Write a function with one parameter `x`, call it, and then try to print `x` on the next line. Say what happens and why.
 _Confirmed 2026-12-26 · C01 · Concept: Functions and scope · Docs: Python Tutorial, Python Scopes and Namespaces · Last quizzed: never_
 
+#### C01-009 Read a stack trace; check the line above the reported one
+**Rule:** When a trace points at line N, I should check at least one line above.
+**My working code:**
+```py
+def create_stats_message(strength, wisdom, dexterity):
+    total = strength + wisdom + dexterity
+    msg = f"You have {strength} strength, {wisdom} wisdom, and {dexterity} dexterity for a total of {total} stats."
+    return msg
+
+# output of the broken version (line 2 indented 6 spaces, line 3 missing closing quote):
+# File "main.py", line 3
+#     msg = f"You have {strength} strength, ...
+# SyntaxError: unindent does not match any outer indentation level
+#
+# output of the fixed version:
+# 5 passed in 0.01s
+```
+**Predict, then run:** If line 2 has an extra space of indentation, which line number does the trace report, and why can that differ from the real cause?
+**Common mistake / drill:** Fixing only the line the trace names. The cause can sit on an earlier line, so check the line above too.
+**Self-test:** Indent one line of a small function by 3 spaces instead of 4, run it, and say which line the trace names and which line you actually changed.
+_Confirmed 2026-12-30 · C01 · Concept: Errors and debugging · Docs: Python Tutorial, Errors and Exceptions · Last quizzed: never_
+
 <!-- END:C01 -->
 
 ## C02 Learn Object Oriented Programming
