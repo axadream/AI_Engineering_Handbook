@@ -128,6 +128,32 @@ print(get_punched(400))
 **Self-test:** Write `heal(health, amount=10)` that returns the new health, and call it once with and once without the second argument.
 _Confirmed 2026-12-23 · C01 · Concept: Functions and scope · Docs: Python Tutorial, Defining Functions (Default Argument Values) · Last quizzed: never_
 
+#### C01-008 Scope: parameters exist only inside the function
+**Rule:** The parameters modifier and level exist only inside the function, and they cannot be used outside the function's scope.
+**My working code:**
+```py
+def get_max_health(modifier, level):
+    return modifier * level
+
+
+my_modifier = 5
+my_level = 10
+
+max_health = get_max_health(modifier, level)
+
+# output:
+# Traceback (most recent call last):
+#   File "<string>", line 10, in <module>
+# NameError: name 'modifier' is not defined. Did you mean: 'my_modifier'?
+#
+# fixed with get_max_health(my_modifier, my_level):
+# max_health is: 50
+```
+**Predict, then run:** What does `print(modifier)` do on a line after the function call, and why?
+**Common mistake / drill:** Using a function's parameter names outside the function. Outside, only the names defined there exist, so pass those in as arguments.
+**Self-test:** Write a function with one parameter `x`, call it, and then try to print `x` on the next line. Say what happens and why.
+_Confirmed 2026-12-26 · C01 · Concept: Functions and scope · Docs: Python Tutorial, Python Scopes and Namespaces · Last quizzed: never_
+
 <!-- END:C01 -->
 
 ## C02 Learn Object Oriented Programming
