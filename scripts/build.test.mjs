@@ -159,7 +159,7 @@ test('chapters are anchored by ID, one without cards has no section', () => {
 
 const trackMd = (...ids) => `| ID | Title |\n|---|---|\n${ids.map((id) => `| ${id} | Title ${id} |`).join('\n')}\n`;
 const footer = (date, concept) => `_Confirmed ${date} · C01${concept ? ` · Concept: ${concept}` : ''} · Docs: x_`;
-const h3s = (html) => [...html.matchAll(/<h3>(.*?)<\/h3>/g)].map((m) => m[1]);
+const articleIds = (html) => [...html.matchAll(/<article id="(.*?)"/g)].map((m) => m[1]);
 
 test('contents and chapter sections follow the track order', () => {
   const md = '## C01 A\n\n#### C01-001 One\n\n## B1 B\n\n#### B1-001 Two\n';
@@ -178,21 +178,26 @@ test('a chapter without cards is "coming next" and not linked', () => {
   assert.ok(!html.includes('<section id="c02"'));
 });
 
-test('cards are grouped by Concept, ordered by the first confirmed card', () => {
+test('cards are shown in ID order, whatever their source order, date or Concept', () => {
   const md = cardsMd(
-    ['C01-001', footer('2026-03-01', 'Loops')],
+    ['C01-010', footer('2026-01-01', 'Loops')],
     ['C01-002', footer('2026-02-01', 'Types, values')],
-    ['C01-003', footer('2026-01-01', 'Loops')],
+    ['C01-001', footer('2026-03-01', 'Loops')],
   );
   const { html } = build(md, { track: trackMd('C01') });
-  assert.deepEqual(h3s(html), ['Loops', 'Types, values']);
-  assert.deepEqual([...html.matchAll(/<article id="(.*?)"/g)].map((m) => m[1]), ['c01-001', 'c01-003', 'c01-002']);
-  assert.ok(html.includes('<ul><li>Loops</li><li>Types, values</li></ul>'));
+  assert.deepEqual(articleIds(html), ['c01-001', 'c01-002', 'c01-010']);
+  assert.ok(!html.includes('<h3>'), 'no concept headings');
 });
 
-test('a card without a Concept goes under "General"', () => {
-  const md = cardsMd(['C01-001', footer('2026-01-01')], ['C01-002', 'no footer'], ['C01-003', footer('2026-02-01', 'Loops')]);
-  assert.deepEqual(h3s(build(md).html), ['General', 'Loops']);
+test('contents link each card by ID order, and the footer keeps the Concept', () => {
+  const md = cardsMd(['C01-002', footer('2026-01-01', 'Loops')], ['C01-001', footer('2026-02-01', 'Types')]);
+  const { html } = build(md, { track: trackMd('C01') });
+  assert.ok(
+    html.includes(
+      '<ul><li><a href="#c01-001">C01-001 T C01-001</a></li><li><a href="#c01-002">C01-002 T C01-002</a></li></ul>',
+    ),
+  );
+  assert.match(html, /<p class="confirmed">[^<]*Concept: Loops/);
 });
 
 test('a card whose chapter is not in the track fails the build', () => {
