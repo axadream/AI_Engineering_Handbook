@@ -4,6 +4,7 @@ Card list for the Handbook. Insert cards with tools/handbook_tool.py, never by h
 ## Update log
 | Version | Date | Change |
 |---|---|---|
+| v1.6 | 2026-12-23 | Added C01-007. |
 | v1.5 | 2026-12-22 | Added C01-006. |
 | v1.4 | 2026-12-19 | Added C01-005. |
 | v1.3 | 2026-12-17 | Added C01-004. |
@@ -19,3 +20,4 @@ Card list for the Handbook. Insert cards with tools/handbook_tool.py, never by h
 | C01-004 | return gives a value back, print only shows it | 2026-12-17 |
 | C01-005 | NameError vs TypeError; define a function before calling it | 2026-12-19 |
 | C01-006 | Multiple return values come back as one tuple | 2026-12-22 |
+| C01-007 | Default values fill in omitted arguments | 2026-12-23 |

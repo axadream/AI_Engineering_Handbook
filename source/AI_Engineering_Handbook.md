@@ -104,6 +104,30 @@ print(type(r))
 **Self-test:** Write a function `min_max(a, b)` that returns the smaller and the larger number, and unpack both results into two names.
 _Confirmed 2026-12-22 · C01 · Concept: Functions and scope · Docs: Python Tutorial, Data Structures (Tuples and Sequences) · Last quizzed: never_
 
+#### C01-007 Default values fill in omitted arguments
+**Rule:** In case there is no given argument when the function is called, it will use the default one defined in the function.
+**My working code:**
+```py
+def get_punched(health, armor=0):
+    damage = 50 - armor
+    new_health = health - damage
+    return new_health
+
+print(get_punched(400, 5))
+print(get_punched(400))
+
+# output:
+# 355
+# 350
+#
+# with `armor=0` removed, get_punched(400) fails:
+# TypeError: get_punched() missing 1 required positional argument: 'armor'
+```
+**Predict, then run:** What does `get_punched(300)` return, and what does `get_punched(300, 3)` return?
+**Common mistake / drill:** Removing the default and still calling the function with fewer arguments. Python then raises a TypeError naming the missing parameter.
+**Self-test:** Write `heal(health, amount=10)` that returns the new health, and call it once with and once without the second argument.
+_Confirmed 2026-12-23 · C01 · Concept: Functions and scope · Docs: Python Tutorial, Defining Functions (Default Argument Values) · Last quizzed: never_
+
 <!-- END:C01 -->
 
 ## C02 Learn Object Oriented Programming
