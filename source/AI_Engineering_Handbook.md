@@ -82,6 +82,28 @@ def main():
 **Self-test:** Write one line that raises a NameError and one that raises a TypeError, and say in one sentence what differs.
 _Confirmed 2026-12-19 · C01 · Concept: Errors and debugging · Docs: Python Tutorial, Errors and Exceptions · Last quizzed: never_
 
+#### C01-006 Multiple return values come back as one tuple
+**Rule:** A tuple is a data type that accepts a number of values separated by commas. Putting multiple values together is called packing, and unpacking means having the same number of variables on the left side as values on the right side.
+**My working code:**
+```py
+def become_warrior(full_name, power):
+    title = f"{full_name} the warrior"
+    new_power = power + 1
+    return title, new_power
+
+r = become_warrior("Aang", 100)
+print(r)
+print(type(r))
+
+# output:
+# ('Aang the warrior', 101)
+# <class 'tuple'>
+```
+**Predict, then run:** What does `a, b = become_warrior("Aang", 100)` store in `a` and in `b`?
+**Common mistake / drill:** Thinking the function returns two separate variables. It returns one tuple, and unpacking splits it. The count on the left must match the count of values.
+**Self-test:** Write a function `min_max(a, b)` that returns the smaller and the larger number, and unpack both results into two names.
+_Confirmed 2026-12-22 · C01 · Concept: Functions and scope · Docs: Python Tutorial, Data Structures (Tuples and Sequences) · Last quizzed: never_
+
 <!-- END:C01 -->
 
 ## C02 Learn Object Oriented Programming
