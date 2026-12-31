@@ -21,13 +21,15 @@ test('all id attributes are unique', () => {
   assert.equal(new Set(ids).size, ids.length, `duplicate ids: ${ids.filter((x, i) => ids.indexOf(x) !== i).join(', ')}`);
 });
 
-test('the page reads intro, contents, C01 by concept, then how it works', () => {
+test('the page reads intro, contents, C01 cards in ID order, then how it works', () => {
   assertInOrder(html, [
     '<section id="intro">',
     '<nav id="contents">',
+    '<a href="#c01-001">',
+    '<a href="#c01-002">',
     '<section id="c01" class="chapter">',
-    '<h3>Variables, types and expressions</h3>',
     '<article id="c01-001"',
+    '<article id="c01-002"',
     '<section id="how-this-handbook-works">',
   ]);
 });

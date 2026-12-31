@@ -235,11 +235,7 @@ function splitCard(rawLines) {
     }
     cur.lines.push(line);
   }
-  // Footer: "Confirmed <date> · <chapter> · Concept: <name> · ..."
-  const date = /^Confirmed (\d{4}-\d{2}-\d{2})/.exec(confirmed ?? '')?.[1] ?? null;
-  const name = /·\s*Concept:\s*([^·]+)/.exec(confirmed ?? '')?.[1].trim();
-  const concept = name && !hasPending(name) ? name : null;
-  return { fields: fields.map((f) => trimEdges(f.lines)), confirmed, date, concept };
+  return { fields: fields.map((f) => trimEdges(f.lines)), confirmed };
 }
 
 // ---------- markdown subset renderer ----------
@@ -346,21 +342,9 @@ function renderCard(c) {
   );
 }
 
-const chapterCards = (ch) => ch.sections.flatMap((s) => s.cards);
-
-// Cards by their footer Concept. The group with the earliest confirmed card comes first;
-// on the same date, source order. A card without a date counts as the newest.
-function conceptGroups(cards) {
-  const groups = new Map();
-  for (const c of cards) {
-    const name = c.concept ?? 'General';
-    const g = groups.get(name) ?? { name, first: '9999', cards: [] };
-    if (c.date && c.date < g.first) g.first = c.date;
-    g.cards.push(c);
-    groups.set(name, g);
-  }
-  return [...groups.values()].sort((a, b) => a.first.localeCompare(b.first));
-}
+// A chapter's cards in ID order, wherever they are in the source.
+// IDs have three digits, so text order is number order.
+const chapterCards = (ch) => ch.sections.flatMap((s) => s.cards).sort((a, b) => a.id.localeCompare(b.id));
 
 // With a track, chapters follow its order and titles, and every card must belong to it.
 function orderChapters(chapters, track) {
@@ -387,8 +371,10 @@ function renderContents(track, chapters) {
     if (!ch) return `<li>${label} <span class="meta">coming next</span></li>`;
     const cards = chapterCards(ch);
     const count = `${cards.length} ${cards.length === 1 ? 'card' : 'cards'}`;
-    const concepts = conceptGroups(cards).map((g) => `<li>${inline(g.name)}</li>`).join('');
-    return `<li><a href="#${anchorId(id)}">${label}</a> <span class="meta">${count}</span><ul>${concepts}</ul></li>`;
+    const links = cards
+      .map((c) => `<li><a href="#${anchorId(c.id)}">${escapeHtml(c.id)} ${inline(c.title)}</a></li>`)
+      .join('');
+    return `<li><a href="#${anchorId(id)}">${label}</a> <span class="meta">${count}</span><ul>${links}</ul></li>`;
   });
   return `<nav id="contents">\n<h2>Contents</h2>\n<ul>\n${items.join('\n')}\n</ul>\n</nav>`;
 }
@@ -397,15 +383,13 @@ function renderChapter(ch) {
   const title = ch.id ? `${ch.id} ${ch.name}` : ch.name;
   const anchor = ch.id ? anchorId(ch.id) : slugify(ch.name);
   const lead = ch.intro.length ? renderMarkdown(ch.intro) + '\n' : '';
-  // Prose written under a source "###" heading is kept; the cards are grouped by concept.
+  // Prose written under a source "###" heading is kept, above the cards.
   const prose = ch.sections
     .filter((s) => s.lines.length)
     .map((s) => (s.heading ? `<h3>${escapeHtml(s.heading)}</h3>\n` : '') + renderMarkdown(s.lines) + '\n')
     .join('');
-  const groups = conceptGroups(chapterCards(ch))
-    .map((g) => `<section class="group">\n<h3>${inline(g.name)}</h3>\n${g.cards.map(renderCard).join('\n')}\n</section>`)
-    .join('\n');
-  return `<section id="${anchor}" class="chapter">\n<h2>${escapeHtml(title)}</h2>\n${lead}${prose}${groups}\n</section>`;
+  const cards = chapterCards(ch).map(renderCard).join('\n');
+  return `<section id="${anchor}" class="chapter">\n<h2>${escapeHtml(title)}</h2>\n${lead}${prose}${cards}\n</section>`;
 }
 
 export function render(model, opts = {}) {
@@ -475,7 +459,7 @@ function ruleSummary(card) {
   return hasPending(text) ? '' : plain(text);
 }
 
-// The newest cards by their INDEX.md date; on the same date the later row is newer.
+// The newest cards by their INDEX.md date; on the same date the later row (the higher ID) comes first.
 export function latest(model, indexMd = '', limit = 3) {
   const cards = new Map(model.chapters.flatMap(chapterCards).map((c) => [c.id, c]));
   return [...indexMd.matchAll(INDEX_ROW_RE)]
