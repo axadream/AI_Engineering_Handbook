@@ -18,3 +18,4 @@ Weekly streak = consecutive Mon-Sun weeks with at least 3 counted days.
 | 2026-12-28 | C01 | 13 | 1 of 3 |
 | 2026-12-29 | C01 | 14 | 2 of 3 |
 | 2026-12-30 | C01 | 15 | 3 of 3 |
+| 2026-12-31 | C01 | 16 | 4 of 3 |
