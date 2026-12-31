@@ -43,6 +43,28 @@ print("player_has_magic is a/an", type(player_has_magic).__name__)
 **Self-test:** Make `x = "False"` a real bool and prove it with `print(type(x).__name__)`.
 _Confirmed 2026-12-10 · C01 · Concept: Variables, types and expressions · Docs: Python Tutorial, Built-in Types (Library Reference) · Last quizzed: never_
 
+#### C01-003 Math with strings
+**Rule:** + joins two strings and adds two integers; str() converts a value into a string.
+**My working code:**
+```py
+sentence_start = "You have "
+sentence_end = " health"
+
+player1_health = 1200
+player2_health = "1100"
+
+print(sentence_start + str(player1_health) + sentence_end)
+print(sentence_start + player2_health + sentence_end)
+
+# output:
+# You have 1200 health
+# You have 1100 health
+```
+**Predict, then run:** What does "5" + "5" give, and what does 5 + 5 give?
+**Common mistake / drill:** Adding an int to a string raises TypeError: can only concatenate str (not "int") to str. Fix it with str().
+**Self-test:** Without running it, say what print("Level " + 3) does and how to fix it.
+_Confirmed 2026-12-13 · C01 · Concept: Variables, types and expressions · Docs: Python docs, built-in functions, str · Last quizzed: never_
+
 #### C01-004 return gives a value back, print only shows it
 **Rule:** The return keyword gives a value back from the function, while print only prints the value out.
 **My working code:**
